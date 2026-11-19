@@ -1,0 +1,130 @@
+{
+  "version": "1.0.0",
+  "horizon": "End of first semester",
+  "classes": [
+    "Dropout",
+    "Enrolled",
+    "Graduate"
+  ],
+  "fields": [
+    {
+      "key": "admission",
+      "source": "Admission grade",
+      "label": "Admission score",
+      "min": 0,
+      "max": 200,
+      "step": 0.1
+    },
+    {
+      "key": "previous",
+      "source": "Previous qualification (grade)",
+      "label": "Previous qualification score",
+      "min": 0,
+      "max": 200,
+      "step": 0.1
+    },
+    {
+      "key": "enrolled",
+      "source": "Curricular units 1st sem (enrolled)",
+      "label": "Units enrolled",
+      "min": 0,
+      "max": 26,
+      "step": 1
+    },
+    {
+      "key": "approved",
+      "source": "Curricular units 1st sem (approved)",
+      "label": "Units passed",
+      "min": 0,
+      "max": 26,
+      "step": 1
+    },
+    {
+      "key": "grade",
+      "source": "Curricular units 1st sem (grade)",
+      "label": "Semester average",
+      "min": 0,
+      "max": 20,
+      "step": 0.1
+    },
+    {
+      "key": "evaluations",
+      "source": "Curricular units 1st sem (evaluations)",
+      "label": "Assessment attempts",
+      "min": 0,
+      "max": 45,
+      "step": 1
+    },
+    {
+      "key": "missed",
+      "source": "Curricular units 1st sem (without evaluations)",
+      "label": "Units without assessments",
+      "min": 0,
+      "max": 26,
+      "step": 1
+    }
+  ],
+  "mean": [
+    127.03421250941939,
+    132.89110776186862,
+    6.258100979653354,
+    4.720045214770158,
+    10.617160544442461,
+    8.19819140919367,
+    0.13715146948003015
+  ],
+  "scale": [
+    14.508734129923427,
+    13.25048676279811,
+    2.558450161757121,
+    3.123614604412741,
+    4.889644170208523,
+    4.1716988545878975,
+    0.654264563829887
+  ],
+  "weights": [
+    [
+      -0.013443595393941,
+      -0.028788485519860907,
+      0.9599354273519167,
+      -1.3781648895755705,
+      -0.3507620848564146,
+      0.07454631227981597,
+      -0.09693106527505085
+    ],
+    [
+      -0.050027233381858535,
+      -0.004001122877727102,
+      -0.13135710695202601,
+      -0.30174690890435424,
+      0.020557233470077322,
+      0.3997012739725478,
+      -0.023762580117996514
+    ],
+    [
+      0.06347082877579999,
+      0.032789608397589626,
+      -0.8285783203998902,
+      1.6799117984799345,
+      0.33020485138633743,
+      -0.4742475862523624,
+      0.12069364539304586
+    ]
+  ],
+  "intercept": [
+    0.031181480439902518,
+    -0.3158805290741396,
+    0.28469904863423307
+  ],
+  "support_threshold": 0.38,
+  "high_threshold": 0.65,
+  "training_medians": [
+    126.1,
+    133.1,
+    6.0,
+    5.0,
+    12.333333333333334,
+    8.0,
+    0.0
+  ]
+}

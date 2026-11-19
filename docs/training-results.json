@@ -1,0 +1,150 @@
+{
+  "dataset": "UCI Predict Students\u2019 Dropout and Academic Success (697)",
+  "source": "https://archive.ics.uci.edu/static/public/697/predict+students+dropout+and+academic+success.zip",
+  "doi": "10.24432/C5MC89",
+  "sha256": "3ef126de5cefff26eb11fbb4237f1a1401cb64b488e2f1d598c23cedeb4c45ae",
+  "seed": 42,
+  "records": 4424,
+  "split": {
+    "train": 2654,
+    "validation": 885,
+    "test": 885
+  },
+  "class_counts": {
+    "Graduate": 2209,
+    "Dropout": 1421,
+    "Enrolled": 794
+  },
+  "features": [
+    "Admission grade",
+    "Previous qualification (grade)",
+    "Curricular units 1st sem (enrolled)",
+    "Curricular units 1st sem (approved)",
+    "Curricular units 1st sem (grade)",
+    "Curricular units 1st sem (evaluations)",
+    "Curricular units 1st sem (without evaluations)"
+  ],
+  "labels": [
+    "Dropout",
+    "Enrolled",
+    "Graduate"
+  ],
+  "selected_C": 0.1,
+  "models": [
+    {
+      "name": "Majority baseline",
+      "accuracy": 0.4994350282485876,
+      "macro_f1": 0.22205476011052497,
+      "dropout_recall": 0.0,
+      "dropout_precision": 0.0,
+      "roc_auc": 0.5,
+      "brier": 0.32090395480225986,
+      "confusion_matrix": [
+        [
+          0,
+          0,
+          284
+        ],
+        [
+          0,
+          0,
+          159
+        ],
+        [
+          0,
+          0,
+          442
+        ]
+      ]
+    },
+    {
+      "name": "Logistic regression (deployed)",
+      "accuracy": 0.696045197740113,
+      "macro_f1": 0.5363383256528418,
+      "dropout_recall": 0.7077464788732394,
+      "dropout_precision": 0.6883561643835616,
+      "roc_auc": 0.8640294345105576,
+      "brier": 0.13244599647187646,
+      "confusion_matrix": [
+        [
+          201,
+          14,
+          69
+        ],
+        [
+          57,
+          10,
+          92
+        ],
+        [
+          34,
+          3,
+          405
+        ]
+      ]
+    },
+    {
+      "name": "Random forest",
+      "accuracy": 0.7050847457627119,
+      "macro_f1": 0.5805508333963872,
+      "dropout_recall": 0.6971830985915493,
+      "dropout_precision": 0.6947368421052632,
+      "roc_auc": 0.858841484849195,
+      "brier": 0.1351369952948848,
+      "confusion_matrix": [
+        [
+          198,
+          18,
+          68
+        ],
+        [
+          60,
+          25,
+          74
+        ],
+        [
+          27,
+          14,
+          401
+        ]
+      ]
+    },
+    {
+      "name": "Gradient boosting",
+      "accuracy": 0.6994350282485876,
+      "macro_f1": 0.5846227465960251,
+      "dropout_recall": 0.6830985915492958,
+      "dropout_precision": 0.7132352941176471,
+      "roc_auc": 0.8621253310210681,
+      "brier": 0.1340850776785966,
+      "confusion_matrix": [
+        [
+          194,
+          25,
+          65
+        ],
+        [
+          53,
+          29,
+          77
+        ],
+        [
+          25,
+          21,
+          396
+        ]
+      ]
+    }
+  ],
+  "support_threshold": 0.38,
+  "support_precision": 0.6983050847457627,
+  "support_recall": 0.7253521126760564,
+  "selection": "Logistic regression selected for exact additive explanations and portable inference. C chosen by validation macro-F1. Other models are benchmarks, not selected on test results.",
+  "limitations": [
+    "One Portuguese institution; not validated for Indian universities.",
+    "End-of-first-semester assessment, not enrollment-time prediction.",
+    "Enrolled is a separate outcome, not treated as graduate.",
+    "Probabilities are estimates; calibration is measured with Brier score, not guaranteed.",
+    "Suggested support actions are rules, not proven causal interventions."
+  ]
+}

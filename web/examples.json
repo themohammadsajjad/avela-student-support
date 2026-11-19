@@ -1,0 +1,152 @@
+[
+  {
+    "name": "Demo Student 01",
+    "student_id": "DEMO-001",
+    "program": "UCI example",
+    "features": {
+      "admission": 105.0,
+      "previous": 140.0,
+      "enrolled": 7.0,
+      "approved": 6.0,
+      "grade": 12.35,
+      "evaluations": 11.0,
+      "missed": 0.0
+    },
+    "actual_outcome": "Graduate"
+  },
+  {
+    "name": "Demo Student 02",
+    "student_id": "DEMO-002",
+    "program": "UCI example",
+    "features": {
+      "admission": 129.6,
+      "previous": 145.0,
+      "enrolled": 6.0,
+      "approved": 6.0,
+      "grade": 11.333333333333334,
+      "evaluations": 7.0,
+      "missed": 0.0
+    },
+    "actual_outcome": "Graduate"
+  },
+  {
+    "name": "Demo Student 03",
+    "student_id": "DEMO-003",
+    "program": "UCI example",
+    "features": {
+      "admission": 100.0,
+      "previous": 133.1,
+      "enrolled": 7.0,
+      "approved": 0.0,
+      "grade": 0.0,
+      "evaluations": 7.0,
+      "missed": 0.0
+    },
+    "actual_outcome": "Dropout"
+  },
+  {
+    "name": "Demo Student 04",
+    "student_id": "DEMO-004",
+    "program": "UCI example",
+    "features": {
+      "admission": 121.2,
+      "previous": 124.0,
+      "enrolled": 0.0,
+      "approved": 0.0,
+      "grade": 0.0,
+      "evaluations": 0.0,
+      "missed": 0.0
+    },
+    "actual_outcome": "Enrolled"
+  },
+  {
+    "name": "Demo Student 05",
+    "student_id": "DEMO-005",
+    "program": "UCI example",
+    "features": {
+      "admission": 129.8,
+      "previous": 151.0,
+      "enrolled": 8.0,
+      "approved": 8.0,
+      "grade": 13.05375,
+      "evaluations": 10.0,
+      "missed": 2.0
+    },
+    "actual_outcome": "Graduate"
+  },
+  {
+    "name": "Demo Student 06",
+    "student_id": "DEMO-006",
+    "program": "UCI example",
+    "features": {
+      "admission": 122.7,
+      "previous": 130.0,
+      "enrolled": 6.0,
+      "approved": 0.0,
+      "grade": 0.0,
+      "evaluations": 7.0,
+      "missed": 0.0
+    },
+    "actual_outcome": "Dropout"
+  },
+  {
+    "name": "Demo Student 07",
+    "student_id": "DEMO-007",
+    "program": "UCI example",
+    "features": {
+      "admission": 95.0,
+      "previous": 133.1,
+      "enrolled": 5.0,
+      "approved": 0.0,
+      "grade": 0.0,
+      "evaluations": 14.0,
+      "missed": 0.0
+    },
+    "actual_outcome": "Dropout"
+  },
+  {
+    "name": "Demo Student 08",
+    "student_id": "DEMO-008",
+    "program": "UCI example",
+    "features": {
+      "admission": 114.8,
+      "previous": 126.0,
+      "enrolled": 8.0,
+      "approved": 7.0,
+      "grade": 14.402857142857142,
+      "evaluations": 8.0,
+      "missed": 0.0
+    },
+    "actual_outcome": "Graduate"
+  },
+  {
+    "name": "Demo Student 09",
+    "student_id": "DEMO-009",
+    "program": "UCI example",
+    "features": {
+      "admission": 120.0,
+      "previous": 135.0,
+      "enrolled": 5.0,
+      "approved": 0.0,
+      "grade": 0.0,
+      "evaluations": 6.0,
+      "missed": 0.0
+    },
+    "actual_outcome": "Dropout"
+  },
+  {
+    "name": "Demo Student 10",
+    "student_id": "DEMO-010",
+    "program": "UCI example",
+    "features": {
+      "admission": 120.0,
+      "previous": 150.0,
+      "enrolled": 5.0,
+      "approved": 4.0,
+      "grade": 10.5,
+      "evaluations": 6.0,
+      "missed": 0.0
+    },
+    "actual_outcome": "Graduate"
+  }
+]

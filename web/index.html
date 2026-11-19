@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Avela helps academic counselors review first-semester student support needs."><title>Avela — Room to grow</title><link rel="icon" href="favicon.svg"><script src="theme.js"></script><link rel="stylesheet" href="style.css"><script src="app.js" defer></script></head>
+<body>
+<aside class="sidebar">
+  <a class="brand" href="#dashboard"><img src="favicon.svg" width="42" height="42" alt=""><span>avela<small>ROOM TO GROW</small></span></a>
+  <div class="workspace"><span class="workspace-icon">U</span><div>A calmer workspace<small>STUDENT SUCCESS</small></div></div>
+  <div class="nav-label">WORKSPACE</div>
+  <nav aria-label="Main navigation"><a href="#dashboard" data-page="dashboard"><span>◫</span>Overview</a><a href="#students" data-page="students"><span>☷</span>Student records <b id="nav-count">0</b></a><a href="#assessment" data-page="assessment"><span>⊕</span>New assessment</a></nav>
+  <div class="nav-label second-label">RESEARCH</div>
+  <nav aria-label="Research navigation"><a href="#model" data-page="model"><span>⌁</span>Model & results</a><a href="#guide" data-page="guide"><span>▤</span>Getting started</a><a href="#account" data-page="account"><span>◎</span>My account</a></nav>
+  <div class="sidebar-note"><div class="small-leaf">✳</div><strong>Support starts<br>with a conversation.</strong><p>A prediction is a reason to reach out, never a label.</p></div>
+  <div class="profile"><div class="avatar">AC</div><div><span id="profile-name">Your Avela account</span><small id="profile-institution">Room to grow</small></div></div>
+</aside>
+<div class="main-shell">
+<header class="topbar"><span id="breadcrumb">Workspace <span class="slash">/</span> Overview</span><div><span id="storage-status" class="connection">Connecting…</span><button class="btn small" data-action="theme">Light mode</button><a href="#account" class="top-avatar" aria-label="My account">A</a></div></header>
+<main id="content" tabindex="-1"><p class="loading">Loading the trained model…</p></main>
+<footer>Avela <span>Designed for earlier conversations. Built on real data.</span><span>Research prototype · v2.0</span></footer>
+</div>
+<dialog id="details"><div id="detail-content"></div></dialog>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<input id="csv-file" type="file" accept=".csv" hidden>
+</body></html>
