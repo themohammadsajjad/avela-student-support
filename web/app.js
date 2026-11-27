@@ -4,7 +4,14 @@ const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, c => ({'&'
 const percent = value => `${(value * 100).toFixed(1)}%`;
 const initials = name => name.split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase();
 const pages = {dashboard:'Overview',students:'Student records',assessment:'New assessment',model:'Model & results',guide:'Getting started',account:'My account'};
-const state = {model:null, metrics:null, examples:[], records:[], local:false, page:'dashboard', result:null, draft:null,account:null,authMode:'signin'};
+const state = {model:null, metrics:null, examples:[], records:[], local:false, page:'dashboard', result:null, draft:null,account:null,authMode:'signin',avatarDraft:undefined};
+const SAFE_AVATAR_URL = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/i;
+function safeAvatar(value) { return typeof value === 'string' && SAFE_AVATAR_URL.test(value) ? value : ''; }
+function avatarMarkup(profile, fallback='A', alt='') {
+  const src = safeAvatar(profile?.avatar);
+  if (src) return `<img class="avatar-img" src="${src}" alt="${escapeHtml(alt)}">`;
+  return escapeHtml(profile ? (initials(profile.name) || fallback) : fallback);
+}
 let toastTimer;
 function toast(message, error=false) {
   $('#toast').textContent = message;
@@ -100,10 +107,11 @@ const csvColumns=['name','student_id','program','admission','previous','enrolled
 function exportRecords(){if(!state.records.length)return toast('Add an assessment before exporting.');const cols=[...csvColumns,'dropout_probability','enrolled_probability','graduate_probability','priority','status','counselor_notes','counseling_note','created_at','model_version','is_demo'];const rows=state.records.map(r=>[r.name,r.student_id,r.program,...state.model.fields.map(f=>r.features[f.key]),r.prediction.risk,r.prediction.probabilities.Enrolled,r.prediction.probabilities.Graduate,r.prediction.tier,r.status,r.notes,r.prediction.counseling_note,r.created_at,r.prediction.model_version,!!r.is_demo]);download('avela-assessments.csv',[cols,...rows].map(row=>row.map(csvCell).join(',')).join('\r\n'));}
 function parseCSV(text){const rows=[];let row=[],cell='',quoted=false;for(let i=0;i<text.length;i++){const ch=text[i];if(ch==='"'){if(quoted&&text[i+1]==='"'){cell+='"';i++;}else quoted=!quoted;}else if(ch===','&&!quoted){row.push(cell);cell='';}else if((ch==='\n'||ch==='\r')&&!quoted){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(cell);if(row.some(v=>v.trim()))rows.push(row);row=[];cell='';}else cell+=ch;}if(quoted)throw new Error('CSV has an unclosed quoted field.');row.push(cell);if(row.some(v=>v.trim()))rows.push(row);return rows;}
 async function importCSV(file){if(!file)return;if(file.size>1_000_000)return toast('Use a CSV smaller than 1 MB.',true);try{const rows=parseCSV((await file.text()).replace(/^\uFEFF/,''));const headers=rows.shift()?.map(h=>h.trim());if(!headers||!csvColumns.every(c=>headers.includes(c)))throw new Error('Required columns are missing. Download the CSV template first.');if(rows.length>500)throw new Error('Import at most 500 students at a time.');let saved=0;const errors=[];for(let i=0;i<rows.length;i++){try{const row=Object.fromEntries(headers.map((h,j)=>[h,rows[i][j]]));if(!row.name?.trim()||!row.student_id?.trim())throw new Error('Name and student ID are required.');if(row.name.length>100||row.student_id.length>50||(row.program||'').length>100)throw new Error('Student details are too long.');const features={};for(const f of state.model.fields){if(row[f.key]===undefined||row[f.key].trim()==='')throw new Error(`${f.label} is missing.`);features[f.key]=Number(row[f.key]);}validate(features);await saveRecord({name:row.name.trim(),student_id:row.student_id.trim(),program:(row.program||'').trim(),features,is_demo:false});saved++;}catch(e){errors.push({row:i+2,error:e.message});}}render();toast(`${saved} imported; ${errors.length} rejected.`,!!errors.length);if(errors.length)download('avela-import-errors.json',JSON.stringify(errors,null,2),'application/json');}catch(e){toast(e.message,true);}}
-document.addEventListener('click',async e=>{const open=e.target.closest('[data-open]');if(open)return openDetails(open.dataset.open);const del=e.target.closest('[data-delete]');if(del){if(!confirm('Delete this assessment and its counselor notes?'))return;try{await api(`/api/records/${del.dataset.delete}`,'DELETE');state.records=state.records.filter(r=>r.id!==del.dataset.delete);$('#details').close();render();toast('Assessment deleted.');}catch(err){toast(err.message,true);}return;}const button=e.target.closest('[data-action]');if(!button)return;const action=button.dataset.action;try{if(action==='theme'){setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');return;}if(action==='auth-switch'){state.authMode=state.authMode==='signin'?'signup':'signin';renderAuth();return;}if(action==='logout'){await api('/api/auth/logout','POST',{});state.account.profile=null;state.records=[];render();return;}if(action==='migrate-browser'){await migrateBrowser();return;}if(action==='close')$('#details').close();if(action==='print')window.print();if(action==='export')exportRecords();if(action==='import')$('#csv-file').click();if(action==='template')download('avela-import-template.csv',csvColumns.join(',')+'\nExample Student,STU-001,Computer Science,130,125,6,4,12,8,1\n');if(action==='download-metrics')download('avela-model-results.json',JSON.stringify(state.metrics,null,2),'application/json');if(action==='fill-example'){const example=state.examples[0];$('#name').value='Example assessment';$('#student_id').value=`STU-${Date.now().toString().slice(-6)}`;$('#program').value='UCI example';state.model.fields.forEach(f=>$(`#${f.key}`).value=example.features[f.key]);state.result=null;state.draft=null;$('#assessment-result').innerHTML='<h2>Example loaded</h2><p class="note">Calculate the assessment to see the trained model’s output.</p>';}if(action==='save-assessment'){if(!state.draft||!state.result)throw new Error('Calculate the assessment first.');button.disabled=true;try{await saveRecord(state.draft);state.result=null;state.draft=null;location.hash='students';toast('Assessment saved.');}finally{button.disabled=false;}}if(action==='demo'){button.disabled=true;let added=0;try{for(const example of state.examples){if(state.records.some(r=>r.student_id===example.student_id))continue;await saveRecord({...example,is_demo:true});added++;}render();toast(added?`${added} UCI demo students added.`:'Demo students are already loaded.');}finally{button.disabled=false;}}}catch(error){toast(error.message,true);}});
+document.addEventListener('click',async e=>{const open=e.target.closest('[data-open]');if(open)return openDetails(open.dataset.open);const del=e.target.closest('[data-delete]');if(del){if(!confirm('Delete this assessment and its counselor notes?'))return;try{await api(`/api/records/${del.dataset.delete}`,'DELETE');state.records=state.records.filter(r=>r.id!==del.dataset.delete);$('#details').close();render();toast('Assessment deleted.');}catch(err){toast(err.message,true);}return;}const button=e.target.closest('[data-action]');if(!button)return;const action=button.dataset.action;try{if(action==='theme'){setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');return;}if(action==='auth-switch'){state.authMode=state.authMode==='signin'?'signup':'signin';renderAuth();return;}if(action==='logout'){await api('/api/auth/logout','POST',{});state.account.profile=null;state.avatarDraft=undefined;state.records=[];render();return;}if(action==='migrate-browser'){await migrateBrowser();return;}if(action==='close')$('#details').close();if(action==='print')window.print();if(action==='export')exportRecords();if(action==='import')$('#csv-file').click();if(action==='template')download('avela-import-template.csv',csvColumns.join(',')+'\nExample Student,STU-001,Computer Science,130,125,6,4,12,8,1\n');if(action==='download-metrics')download('avela-model-results.json',JSON.stringify(state.metrics,null,2),'application/json');if(action==='fill-example'){const example=state.examples[0];$('#name').value='Example assessment';$('#student_id').value=`STU-${Date.now().toString().slice(-6)}`;$('#program').value='UCI example';state.model.fields.forEach(f=>$(`#${f.key}`).value=example.features[f.key]);state.result=null;state.draft=null;$('#assessment-result').innerHTML='<h2>Example loaded</h2><p class="note">Calculate the assessment to see the trained model’s output.</p>';}if(action==='save-assessment'){if(!state.draft||!state.result)throw new Error('Calculate the assessment first.');button.disabled=true;try{await saveRecord(state.draft);state.result=null;state.draft=null;location.hash='students';toast('Assessment saved.');}finally{button.disabled=false;}}if(action==='demo'){button.disabled=true;let added=0;try{for(const example of state.examples){if(state.records.some(r=>r.student_id===example.student_id))continue;await saveRecord({...example,is_demo:true});added++;}render();toast(added?`${added} UCI demo students added.`:'Demo students are already loaded.');}finally{button.disabled=false;}}}catch(error){toast(error.message,true);}});
 $('#csv-file').addEventListener('change',async e=>{await importCSV(e.target.files[0]);e.target.value='';});
-window.addEventListener('hashchange',()=>{if(state.model)render();});
+window.addEventListener('hashchange',()=>{state.avatarDraft=undefined;if(state.model)render();});
 async function refreshAccount(){
+  state.avatarDraft=undefined;
   state.account=await api('/api/account');state.local=state.account.mode==='local';
   state.records=state.account.profile?await api('/api/records'):[];
   render();
@@ -125,7 +133,11 @@ function updateIdentity(){
   const p=state.account?.profile;
   $('#profile-name').textContent=p?.name||'Your Avela account';
   $('#profile-institution').textContent=p?.institution||'Room to grow';
-  document.querySelectorAll('.profile .avatar,.top-avatar').forEach(el=>el.textContent=p?initials(p.name):'A');
+  const hasPhoto=Boolean(safeAvatar(p?.avatar));
+  document.querySelectorAll('.profile .avatar,.top-avatar').forEach(el=>{
+    el.innerHTML=avatarMarkup(p,'A',p?`${p.name} profile picture`:'');
+    el.classList.toggle('has-photo',hasPhoto);
+  });
   $('#storage-status').textContent=p?(state.local?'Account saved · SQLite':'Account saved · Cloud'):'Your private workspace';
   setTheme(document.documentElement.dataset.theme||'dark');
 }
@@ -142,13 +154,85 @@ function renderAuth(){
   });
 }
 function legacyRecords(){try{const value=JSON.parse(localStorage.getItem(storeKey)||'[]');return Array.isArray(value)?value:[];}catch{return [];}}
+function readAvatarFile(file){
+  return new Promise((resolve,reject)=>{
+    if(!file)return reject(new Error('Choose an image file.'));
+    if(file.type==='image/svg+xml')return reject(new Error('Use a raster image such as PNG, JPEG, WebP, or GIF.'));
+    if(file.type&&!file.type.startsWith('image/'))return reject(new Error('Choose an image file (PNG, JPEG, WebP, or GIF).'));
+    if(file.size>10_000_000)return reject(new Error('Choose an image smaller than 10 MB.'));
+    const reader=new FileReader();
+    reader.onload=()=>{
+      const img=new Image();
+      img.onload=()=>{
+        try{
+          const crop=Math.min(img.naturalWidth,img.naturalHeight);
+          if(!crop)throw new Error('Could not read image dimensions.');
+          const size=Math.min(256,crop);
+          const sx=(img.naturalWidth-crop)/2,sy=(img.naturalHeight-crop)/2;
+          const canvas=document.createElement('canvas');
+          canvas.width=size;canvas.height=size;
+          const ctx=canvas.getContext('2d');
+          ctx.drawImage(img,sx,sy,crop,crop,0,0,size,size);
+          let dataUrl=canvas.toDataURL('image/webp',0.86);
+          if(!dataUrl.startsWith('data:image/webp')&&dataUrl.length>120_000) dataUrl=canvas.toDataURL('image/jpeg',0.85);
+          if(dataUrl.length>250_000) dataUrl=canvas.toDataURL('image/jpeg',0.72);
+          if(dataUrl.length>250_000||!SAFE_AVATAR_URL.test(dataUrl)) throw new Error('Image is too large after compression. Try a simpler picture.');
+          resolve(dataUrl);
+        }catch(err){reject(err);}
+      };
+      img.onerror=()=>reject(new Error('This image format is not supported by your browser. Try PNG or JPEG.'));
+      img.src=String(reader.result||'');
+    };
+    reader.onerror=()=>reject(new Error('Could not read the selected file.'));
+    reader.readAsDataURL(file);
+  });
+}
 function accountPage(){
   const p=state.account.profile;
-  queueMicrotask(()=>$('#profile-form')?.addEventListener('submit',async e=>{
-    e.preventDefault();const button=e.submitter;button.disabled=true;
-    try{state.account.profile=await api('/api/account','PATCH',Object.fromEntries(new FormData(e.target)));render();toast('Profile updated.');}catch(err){toast(err.message,true);}finally{button.disabled=false;}
-  }));
-  return heading('A SPACE OF YOUR OWN','My account','Your profile, preferences and saved student support records.')+`<div class="guide-grid"><section class="panel"><h2>Your profile</h2><p class="note">${escapeHtml(p.email)}</p><form id="profile-form"><div class="field"><label for="profile-edit-name">Name</label><input id="profile-edit-name" name="name" value="${escapeHtml(p.name)}" required maxlength="100"></div><div class="field spaced"><label for="profile-edit-institution">Institution</label><input id="profile-edit-institution" name="institution" value="${escapeHtml(p.institution)}" maxlength="150"></div><button class="btn primary spaced">Save profile</button></form></section><section class="panel"><h2>Your saved workspace</h2><div class="big-score">${state.records.length}</div><p class="note">Assessments saved in ${state.local?'your local SQLite database':'your private cloud account'}. Only this account can access its records.</p><button class="btn" data-action="export">↓ Export my records</button>${legacyRecords().length?`<div class="hint spaced">Found ${legacyRecords().length} records from the old browser workspace.<p><button class="text-link" data-action="migrate-browser">Copy into this account →</button></p></div>`:''}<h3 class="spaced">Sign-in</h3><p class="note">${state.local?'This local account is separate from the hosted Avela account. Password recovery by email is not configured.':'Your identity is managed by ChatGPT. The site’s existing access permissions still apply.'}</p>${state.local?'<button class="btn" data-action="logout">Sign out</button>':`<a class="btn" target="_top" href="${escapeHtml(state.account.signout)}">Sign out</a>`}</section></div>`;
+  const savedAvatar=safeAvatar(p.avatar);
+  const currentAvatar=state.avatarDraft!==undefined?state.avatarDraft:savedAvatar;
+  const avatarChanged=state.avatarDraft!==undefined&&state.avatarDraft!==savedAvatar;
+  queueMicrotask(()=>{
+    const updatePreview=()=>{
+      const preview=$('#avatar-preview');
+      const status=$('#avatar-status');
+      const removeBtn=$('[data-action="remove-avatar"]');
+      const chooseBtn=$('[data-action="choose-avatar"]');
+      if(!preview)return;
+      const shown=state.avatarDraft!==undefined?state.avatarDraft:safeAvatar(p.avatar);
+      preview.innerHTML=avatarMarkup({...p,avatar:shown},'A',`${p.name} profile picture`);
+      preview.classList.toggle('has-photo',Boolean(shown));
+      if(chooseBtn)chooseBtn.textContent=shown?'Change picture':'Upload picture';
+      if(removeBtn)removeBtn.hidden=!shown;
+      if(status){
+        if(state.avatarDraft!==undefined&&state.avatarDraft!==safeAvatar(p.avatar)){
+          status.textContent=shown?'Preview ready — click Save profile to apply.':'Picture will be removed when you click Save profile.';
+          status.hidden=false;
+        }else{
+          status.textContent='';
+          status.hidden=true;
+        }
+      }
+    };
+    $('[data-action="choose-avatar"]')?.addEventListener('click',()=>$('#avatar-file')?.click());
+    $('[data-action="remove-avatar"]')?.addEventListener('click',()=>{state.avatarDraft='';updatePreview();});
+    $('#avatar-file')?.addEventListener('change',async e=>{
+      const file=e.target.files?.[0];e.target.value='';
+      if(!file)return;
+      try{state.avatarDraft=await readAvatarFile(file);updatePreview();}catch(err){toast(err.message,true);}
+    });
+    $('#profile-form')?.addEventListener('submit',async e=>{
+      e.preventDefault();const button=e.submitter;button.disabled=true;
+      try{
+        const formData=Object.fromEntries(new FormData(e.target));
+        if(state.avatarDraft!==undefined)formData.avatar=state.avatarDraft;
+        state.account.profile=await api('/api/account','PATCH',formData);
+        state.avatarDraft=undefined;
+        render();toast('Profile updated.');
+      }catch(err){toast(err.message,true);}finally{button.disabled=false;}
+    });
+  });
+  return heading('A SPACE OF YOUR OWN','My account','Your profile, preferences and saved student support records.')+`<div class="guide-grid"><section class="panel"><h2>Your profile</h2><p class="note">${escapeHtml(p.email)}</p><form id="profile-form"><div class="profile-avatar-editor"><div id="avatar-preview" class="profile-avatar-preview${currentAvatar?' has-photo':''}">${avatarMarkup({...p,avatar:currentAvatar},'A',`${p.name} profile picture`)}</div><div class="profile-avatar-controls"><strong>Profile picture</strong><p class="note">PNG, JPEG, WebP, or GIF. Automatically cropped and resized.</p><div class="button-row"><button class="btn small" type="button" data-action="choose-avatar">${currentAvatar?'Change picture':'Upload picture'}</button><button class="btn small" type="button" data-action="remove-avatar"${currentAvatar?'':' hidden'}>Remove</button></div><input id="avatar-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/heic,image/heif,image/avif" hidden><small id="avatar-status" class="avatar-status"${avatarChanged?'':' hidden'}>${avatarChanged?(currentAvatar?'Preview ready — click Save profile to apply.':'Picture will be removed when you click Save profile.'):''}</small></div></div><div class="field"><label for="profile-edit-name">Name</label><input id="profile-edit-name" name="name" value="${escapeHtml(p.name)}" required maxlength="100"></div><div class="field spaced"><label for="profile-edit-institution">Institution</label><input id="profile-edit-institution" name="institution" value="${escapeHtml(p.institution)}" maxlength="150"></div><button class="btn primary spaced" type="submit">Save profile</button></form></section><section class="panel"><h2>Your saved workspace</h2><div class="big-score">${state.records.length}</div><p class="note">Assessments saved in ${state.local?'your local SQLite database':'your private cloud account'}. Only this account can access its records.</p><button class="btn" data-action="export">↓ Export my records</button>${legacyRecords().length?`<div class="hint spaced">Found ${legacyRecords().length} records from the old browser workspace.<p><button class="text-link" data-action="migrate-browser">Copy into this account →</button></p></div>`:''}<h3 class="spaced">Sign-in</h3><p class="note">${state.local?'This local account is separate from the hosted Avela account. Password recovery by email is not configured.':'Your identity is managed by ChatGPT. The site’s existing access permissions still apply.'}</p>${state.local?'<button class="btn" data-action="logout">Sign out</button>':`<a class="btn" target="_top" href="${escapeHtml(state.account.signout)}">Sign out</a>`}</section></div>`;
 }
 async function migrateBrowser(){
   if(!confirm('Copy old browser assessments into this account? The originals will remain on this device.'))return;

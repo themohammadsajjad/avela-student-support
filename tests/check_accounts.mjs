@@ -1,5 +1,5 @@
 import {createRequire} from 'node:module';
-import {readFileSync,realpathSync,mkdtempSync,rmSync} from 'node:fs';
+import {readdirSync,readFileSync,realpathSync,mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import assert from 'node:assert/strict';
@@ -12,10 +12,20 @@ try {
   await build({entryPoints:['lib/account-store.ts'],bundle:true,platform:'node',format:'esm',outfile:join(temp,'store.mjs')});
   const {AccountStore}=await import(join(temp,'store.mjs'));
   const db=await mf.getD1Database('DB');
-  const sql=readFileSync('drizzle/0000_eager_sphinx.sql','utf8');
-  for(const statement of sql.split('--> statement-breakpoint')) if(statement.trim()) await db.prepare(statement.trim()).run();
+  for(const file of readdirSync('drizzle').filter(f=>f.endsWith('.sql')).sort()){
+    const sql=readFileSync(join('drizzle',file),'utf8');
+    for(const statement of sql.split('--> statement-breakpoint')) if(statement.trim()) await db.prepare(statement.trim()).run();
+  }
   const store=new AccountStore(db);
   await store.saveProfile('one','one@example.test',{name:'First'});
+  const tinyPng='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const withAvatar=await store.saveProfile('one','one@example.test',{name:'First',institution:'Uni',avatar:tinyPng});
+  assert.equal(withAvatar.avatar,tinyPng);
+  const keptAvatar=await store.saveProfile('one','one@example.test',{name:'First Updated',institution:'Uni'});
+  assert.equal(keptAvatar.avatar,tinyPng);
+  await assert.rejects(store.saveProfile('one','one@example.test',{name:'First',avatar:'data:image/svg+xml;base64,PHN2Zz4='}),{status:400});
+  const clearedAvatar=await store.saveProfile('one','one@example.test',{name:'First Updated',avatar:''});
+  assert.equal(clearedAvatar.avatar,'');
   await store.saveProfile('two','two@example.test',{name:'Second'});
   const example=JSON.parse(readFileSync('web/examples.json','utf8'))[0];
   const r=await store.create('one',example);

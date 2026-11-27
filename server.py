@@ -5,8 +5,10 @@ import secrets
 import time
 from http.cookies import SimpleCookie
 import argparse
+import base64
 import json
 import os
+import re
 import sqlite3
 import uuid
 from datetime import datetime, timezone
@@ -27,7 +29,10 @@ def init_db():
     DB.parent.mkdir(parents=True,exist_ok=True)
     with connect() as db:
         db.execute('CREATE TABLE IF NOT EXISTS records (id TEXT PRIMARY KEY, payload TEXT NOT NULL)')
-        db.execute('CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY,email TEXT UNIQUE NOT NULL,name TEXT NOT NULL,institution TEXT NOT NULL,password_hash TEXT NOT NULL,salt TEXT NOT NULL)')
+        db.execute("CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY,email TEXT UNIQUE NOT NULL,name TEXT NOT NULL,institution TEXT NOT NULL,password_hash TEXT NOT NULL,salt TEXT NOT NULL,avatar TEXT NOT NULL DEFAULT '')")
+        cols={r['name'] for r in db.execute('PRAGMA table_info(accounts)').fetchall()}
+        if 'avatar' not in cols:
+            db.execute("ALTER TABLE accounts ADD COLUMN avatar TEXT NOT NULL DEFAULT ''")
         db.execute('CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY,owner_id TEXT NOT NULL,expires REAL NOT NULL)')
         db.execute('CREATE TABLE IF NOT EXISTS account_records (id TEXT PRIMARY KEY,owner_id TEXT NOT NULL,student_key TEXT NOT NULL,payload TEXT NOT NULL,UNIQUE(owner_id,student_key))')
         db.execute('CREATE TABLE IF NOT EXISTS account_audit (id INTEGER PRIMARY KEY,owner_id TEXT,record_id TEXT,action TEXT,at TEXT)')
@@ -41,6 +46,25 @@ def text_field(data,key,maximum,required=False):
     if not isinstance(value,str) or len(value)>maximum or (required and not value.strip()):
         raise ValueError(f'{key} must be text, at most {maximum} characters'+(' and not empty.' if required else '.'))
     return value.strip()
+
+AVATAR_DATA_URL=re.compile(r'^data:image/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/]+={0,2})$',re.IGNORECASE)
+
+def avatar_field(data):
+    value=data.get('avatar','')
+    if not isinstance(value,str):
+        raise ValueError('Profile picture must be a valid image.')
+    if value=='':
+        return ''
+    if len(value)>250_000:
+        raise ValueError('Profile picture must be smaller than 250 KB.')
+    match=AVATAR_DATA_URL.match(value)
+    if not match:
+        raise ValueError('Profile picture must be a PNG, JPEG, WebP, or GIF image.')
+    try:
+        base64.b64decode(match.group(2),validate=True)
+    except Exception:
+        raise ValueError('Profile picture contains invalid image encoding.')
+    return value
 
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self,*args,**kwargs):
@@ -82,7 +106,7 @@ class Handler(SimpleHTTPRequestHandler):
         if not token: return None
         digest=hashlib.sha256(token.value.encode()).hexdigest()
         with connect() as db:
-            row=db.execute('SELECT a.id,a.email,a.name,a.institution FROM accounts a JOIN sessions s ON a.id=s.owner_id WHERE s.token_hash=? AND s.expires>?',(digest,time.time())).fetchone()
+            row=db.execute('SELECT a.id,a.email,a.name,a.institution,a.avatar FROM accounts a JOIN sessions s ON a.id=s.owner_id WHERE s.token_hash=? AND s.expires>?',(digest,time.time())).fetchone()
         return dict(row) if row else None
 
     def require_user(self):
@@ -108,7 +132,7 @@ class Handler(SimpleHTTPRequestHandler):
                 hashed=hashlib.pbkdf2_hmac('sha256',password.encode(),salt.encode(),600000).hex()
                 uid=str(uuid.uuid4())
                 try:
-                    db.execute('INSERT INTO accounts VALUES (?,?,?,?,?,?)',(uid,email,text_field(data,'name',100,True),text_field(data,'institution',150),hashed,salt))
+                    db.execute('INSERT INTO accounts(id,email,name,institution,password_hash,salt,avatar) VALUES (?,?,?,?,?,?,?)',(uid,email,text_field(data,'name',100,True),text_field(data,'institution',150),hashed,salt,avatar_field(data)))
                 except sqlite3.IntegrityError:
                     return self.reply({'error':'An account with this email already exists. Sign in instead.'},409)
             else:
@@ -180,7 +204,13 @@ class Handler(SimpleHTTPRequestHandler):
             data=self.body()
             if not self.require_user(): return
             if self.path=='/api/account':
-                with connect() as db: db.execute('UPDATE accounts SET name=?,institution=? WHERE id=?',(text_field(data,'name',100,True),text_field(data,'institution',150),self.user['id']))
+                name=text_field(data,'name',100,True)
+                institution=text_field(data,'institution',150)
+                with connect() as db:
+                    if 'avatar' in data:
+                        db.execute('UPDATE accounts SET name=?,institution=?,avatar=? WHERE id=?',(name,institution,avatar_field(data),self.user['id']))
+                    else:
+                        db.execute('UPDATE accounts SET name=?,institution=? WHERE id=?',(name,institution,self.user['id']))
                 return self.reply(self.current_user())
             if not self.path.startswith('/api/records/'):
                 return self.reply({'error':'Not found'},404)

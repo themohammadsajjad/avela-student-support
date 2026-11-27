@@ -114,4 +114,17 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(self.request('/data/data.csv')[0],404)
         self.assertEqual(self.request('/../server.py')[0],404)
 
+    def test_profile_picture_lifecycle(self):
+        tiny_png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+        self.assertEqual(self.request('/api/account','PATCH',{'name':'Test Counselor','institution':'Test University','avatar':'data:image/svg+xml;base64,PHN2Zz4='})[0],400)
+        code,updated=self.request('/api/account','PATCH',{'name':'Test Counselor','institution':'Test University','avatar':tiny_png})
+        self.assertEqual(code,200);self.assertEqual(updated['avatar'],tiny_png)
+        code,kept=self.request('/api/account','PATCH',{'name':'Updated Counselor','institution':'Test University'})
+        self.assertEqual(code,200);self.assertEqual(kept['avatar'],tiny_png)
+        self.proc.terminate();self.proc.wait();type(self).start_server()
+        code,account=self.request('/api/account')
+        self.assertEqual(code,200);self.assertEqual(account['profile']['avatar'],tiny_png)
+        code,cleared=self.request('/api/account','PATCH',{'name':'Updated Counselor','institution':'Test University','avatar':''})
+        self.assertEqual(code,200);self.assertEqual(cleared['avatar'],'')
+
 if __name__=='__main__':unittest.main()

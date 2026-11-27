@@ -8,6 +8,13 @@
       "when": 1795018754203,
       "tag": "0000_eager_sphinx",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1795700000000,
+      "tag": "0001_profile_avatar",
+      "breakpoints": true
     }
   ]
 }

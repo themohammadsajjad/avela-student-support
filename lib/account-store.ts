@@ -5,12 +5,27 @@ export function field(data: any, key: string, max: number, required = false): st
   if (typeof v !== 'string' || v.length > max || (required && !v.trim())) throw new RequestError(`Enter a valid ${key} (up to ${max} characters).`);
   return v.trim();
 }
+const AVATAR_DATA_URL = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/i;
+export function avatarField(data: any): string | undefined {
+  if (!('avatar' in data) || data.avatar === undefined) return undefined;
+  const v = data.avatar;
+  if (typeof v !== 'string') throw new RequestError('Invalid profile picture.');
+  if (v === '') return '';
+  if (v.length > 250_000 || !AVATAR_DATA_URL.test(v)) {
+    throw new RequestError('Profile picture must be a PNG, JPEG, WebP, or GIF image under 250 KB.');
+  }
+  return v;
+}
 export class AccountStore {
   constructor(private db: D1Database) {}
-  async profile(owner: string) { return this.db.prepare('SELECT user_id AS id,name,email,institution FROM profiles WHERE user_id=?').bind(owner).first(); }
+  async profile(owner: string) { return this.db.prepare('SELECT user_id AS id,name,email,institution,avatar FROM profiles WHERE user_id=?').bind(owner).first(); }
   async saveProfile(owner: string, email: string, data: any) {
-    await this.db.prepare('INSERT INTO profiles VALUES (?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET name=excluded.name,email=excluded.email,institution=excluded.institution')
-      .bind(owner, field(data,'name',100,true), email, field(data,'institution',150), new Date().toISOString()).run();
+    const name = field(data,'name',100,true);
+    const institution = field(data,'institution',150);
+    const avatar = avatarField(data);
+    const updateAvatar = avatar !== undefined ? ',avatar=excluded.avatar' : '';
+    await this.db.prepare(`INSERT INTO profiles(user_id,name,email,institution,avatar,created_at) VALUES (?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET name=excluded.name,email=excluded.email,institution=excluded.institution${updateAvatar}`)
+      .bind(owner, name, email, institution, avatar ?? '', new Date().toISOString()).run();
     return this.profile(owner);
   }
   async list(owner: string) {
